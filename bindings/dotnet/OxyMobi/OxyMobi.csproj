@@ -7,7 +7,23 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsAotCompatible>true</IsAotCompatible>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <PackageId>OxyMobi</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>Son Trinh</Authors>
+    <Description>Safe managed .NET wrapper for oxymobi (pure-Rust port of libmobi) for reading, editing, and DRM handling of MOBI/AZW3 ebooks. NativeAOT-compatible.</Description>
+    <PackageLicenseExpression>LGPL-3.0-or-later</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/ngcsontrh/oxymobi</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/ngcsontrh/oxymobi</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>mobi;azw3;kindle;ebook;libmobi;rust</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\OxyMobi.Native\OxyMobi.Native.csproj" />

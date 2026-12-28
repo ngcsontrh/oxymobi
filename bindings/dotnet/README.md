@@ -22,3 +22,23 @@ cargo build --release --lib
 # 3. Run .NET tests
 LD_LIBRARY_PATH="$PWD/target/release" dotnet test bindings/dotnet/OxyMobi.slnx
 ```
+
+## Usage
+
+```csharp
+using OxyMobi;
+
+using var doc = MobiDocument.LoadFile("book.mobi");
+Console.WriteLine($"Title: {doc.Title}, Author: {doc.Author}");
+Console.WriteLine($"KF8: {doc.IsKf8}, Hybrid: {doc.IsHybrid}, Version: {doc.FileVersion}");
+
+byte[] rawml = doc.GetRawml();
+doc.Title = "Updated Title";
+File.WriteAllBytes("book-updated.mobi", doc.Write());
+```
+
+For full API details (metadata properties, DRM, error codes, low-level `OxyMobi.Native.NativeMethods`), see [docs/API.md](../../docs/API.md#3-net--c-api-bindingsdotnet).
+
+## NuGet Packaging
+
+For the cross-platform `runtimes/<rid>/native/` layout, `.csproj` metadata checklist, and `dotnet pack` / `dotnet nuget push` commands, see [docs/PUBLISHING.md](../../docs/PUBLISHING.md#3-publishing-to-nuget-oxymobi--oxymobinative).

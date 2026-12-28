@@ -11,7 +11,16 @@ Mirrors `bfabiszewski/libmobi`:
 - `src/memory.rs` — `#[repr(C)]` struct definitions, libc allocation/sync, `mobi_init` / `mobi_free` / `mobi_init_rawml` / `mobi_free_rawml`
 - `src/{buffer,compression,debug,encryption,index,meta,miniz,opf,parse_rawml,randombytes,read,sha1,structure,util,write,xmlwriter}.rs` — core library modules (plus `src/{error,types,lib}.rs`)
 - `tools/{common,mobitool,mobidrm,mobimeta}.rs` — CLI utilities
+- `bindings/dotnet/` — NativeAOT-compatible .NET (`net8.0`, `net10.0`) bindings (`OxyMobi`, `OxyMobi.Native`, `OxyMobi.Tests`)
+- `docs/API.md` — full API reference & usage examples for Rust, C, .NET, and CLI tools
+- `docs/PUBLISHING.md` — step-by-step release checklist for **crates.io** and **NuGet**
 - `tests/{c_abi,markup_md5,rawml_md5}.rs` — C ABI layout/round-trip and MD5 parity tests
+
+## Documentation
+
+- **[API Reference & Usage Guide](docs/API.md)** — Rust (`oxymobi` / `mobi`), C ABI (`src/mobi.h`), .NET (`OxyMobi` / `OxyMobi.Native`), and CLI tools
+- **[Publishing Guide](docs/PUBLISHING.md)** — how to verify, package, and publish to **crates.io** and **NuGet**
+- **[.NET Bindings README](bindings/dotnet/README.md)** — regenerating P/Invoke bindings with ClangSharp and running xUnit tests
 
 ## Building
 
@@ -42,6 +51,13 @@ For C#, Python, Go, and other FFI callers that work with in-memory byte arrays a
 
 ## Using from Rust
 
+Add the package `oxymobi` in `Cargo.toml` and import from the library target `mobi`:
+
+```toml
+[dependencies]
+oxymobi = "0.1"
+```
+
 ```rust
 use mobi::{load_filename, parse_rawml, write_filename};
 
@@ -66,6 +82,19 @@ fn main() -> mobi::Result<()> {
     write_filename("book-updated.mobi", &mut book)?;
     Ok(())
 }
+```
+
+## Using from .NET / C#
+
+See [bindings/dotnet/README.md](bindings/dotnet/README.md) and [docs/API.md](docs/API.md#3-net--c-api-bindingsdotnet):
+
+```csharp
+using OxyMobi;
+
+using var doc = MobiDocument.LoadFile("book.mobi");
+Console.WriteLine($"{doc.Title} — {doc.Author}");
+doc.Title = "Updated Title";
+File.WriteAllBytes("book-updated.mobi", doc.Write());
 ```
 
 ## CLI Tools
