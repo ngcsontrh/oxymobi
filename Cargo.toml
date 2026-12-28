@@ -26,4 +26,8 @@ path = "tools/mobidrm.rs"
 name = "mobimeta"
 path = "tools/mobimeta.rs"
 
+[[bin]]
+name = "mobix"
+path = "tools/mobix.rs"
+
 [dependencies]
