@@ -1,6 +1,6 @@
 # OxyMobi .NET Bindings
 
-.NET 10 (`net10.0`, NativeAOT-compatible) bindings for `oxymobi`, generated from [`src/mobi.h`](../../src/mobi.h) with `ClangSharpPInvokeGenerator` and upgraded to source-generated `[LibraryImport]`.
+.NET (`net8.0`, `net10.0` LTS; NativeAOT-compatible) bindings for `oxymobi`, generated from [`src/mobi.h`](../../src/mobi.h) with `ClangSharpPInvokeGenerator` and upgraded to source-generated `[LibraryImport]`.
 
 ## Layout
 
