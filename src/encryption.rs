@@ -259,7 +259,11 @@ fn drmkey_get_v1(m: &MobiData) -> Result<[u8; KEYSIZE]> {
                 .ok_or_else(|| MobiError::corrupt("MOBI header length missing"))?
                 as usize;
         let extra = if mobi_version > 2 { 12 } else { 0 };
-        buf.set_pos(header_len + RECORD0_HEADER_LEN + extra)?;
+        buf.set_pos(
+            header_len
+                .saturating_add(RECORD0_HEADER_LEN)
+                .saturating_add(extra),
+        )?;
     } else {
         buf.set_pos(14)?;
     }
@@ -699,7 +703,11 @@ pub fn drm_serialize_v1(buf: &mut MobiBuffer, m: &MobiData) -> Result<()> {
                 .ok_or_else(|| MobiError::corrupt("MOBI header length missing"))?
                 as usize;
         let extra = if mobi_version > 2 { 12 } else { 0 };
-        buf.set_pos(header_len + RECORD0_HEADER_LEN + extra)?;
+        buf.set_pos(
+            header_len
+                .saturating_add(RECORD0_HEADER_LEN)
+                .saturating_add(extra),
+        )?;
     } else {
         buf.set_pos(14)?;
     }

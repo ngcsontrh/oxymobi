@@ -506,7 +506,7 @@ pub fn parse_huffdic(m: &MobiData) -> Result<HuffCdic> {
         huffcdic.code_length = code_length;
         huffcdic.index_count = index_count;
         if i == 0 {
-            huffcdic.symbol_offsets = Vec::with_capacity(index_count);
+            huffcdic.symbol_offsets = Vec::with_capacity(index_count.min(4096));
         }
         let mut read_count = index_count.saturating_sub(huffcdic.index_read);
         if (read_count >> code_length) != 0 {
@@ -562,7 +562,10 @@ pub fn parse_fdst(m: &MobiData) -> Result<MobiFdst> {
     {
         return Err(MobiError::corrupt("Invalid FDST header"));
     }
-    if buf.remaining() < section_count * 8 {
+    let needed = section_count
+        .checked_mul(8)
+        .ok_or_else(|| MobiError::corrupt("FDST section count overflow"))?;
+    if buf.remaining() < needed {
         return Err(MobiError::corrupt("FDST record too short"));
     }
     let mut starts = Vec::with_capacity(section_count);

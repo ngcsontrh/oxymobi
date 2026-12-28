@@ -356,7 +356,9 @@ pub fn get_locale_number(locale_string: &str) -> usize {
         return 0;
     }
     let lower = locale_string.to_ascii_lowercase();
-    let prefix = &lower[..2];
+    let Some(prefix) = lower.get(..2) else {
+        return 0;
+    };
     for &(code, regions) in locale_table() {
         if regions[0].starts_with(prefix) {
             for (region_idx, &tag) in regions.iter().enumerate() {
@@ -1230,7 +1232,11 @@ impl MobiData {
     pub fn set_fullname(&mut self, fullname: &str) -> Result<()> {
         if self.mh.is_some() {
             let truncated = if fullname.len() > MOBI_TITLE_SIZEMAX {
-                &fullname[..MOBI_TITLE_SIZEMAX]
+                let mut end = MOBI_TITLE_SIZEMAX;
+                while !fullname.is_char_boundary(end) {
+                    end -= 1;
+                }
+                &fullname[..end]
             } else {
                 fullname
             };
@@ -1369,12 +1375,18 @@ impl MobiData {
             .ok_or_else(|| MobiError::corrupt("Missing KF8 count resources"))?;
 
         let boundary = self.kf8_boundary_offset as usize;
-        if boundary < count_kf7 || start_kf7 + count_kf7 > self.rec.len() {
+        let end_kf7 = start_kf7
+            .checked_add(count_kf7)
+            .ok_or_else(|| MobiError::corrupt("Invalid KF7 resource range"))?;
+        if boundary < count_kf7 || end_kf7 > self.rec.len() {
             return Err(MobiError::corrupt("Invalid KF7 resource range"));
         }
-        let extracted: Vec<PdbRecord> = self.rec.drain(start_kf7..start_kf7 + count_kf7).collect();
+        let extracted: Vec<PdbRecord> = self.rec.drain(start_kf7..end_kf7).collect();
         let new_boundary = boundary - count_kf7;
-        let insert_pos = start_kf8 + new_boundary + 1;
+        let insert_pos = start_kf8
+            .checked_add(new_boundary)
+            .and_then(|p| p.checked_add(1))
+            .ok_or_else(|| MobiError::corrupt("Invalid KF8 resource insert position"))?;
         if insert_pos > self.rec.len() {
             return Err(MobiError::corrupt("Invalid KF8 resource insert position"));
         }
@@ -1449,7 +1461,7 @@ impl MobiData {
                 _ => None,
             });
         if let Some((s, c)) = srcs {
-            let end_s = (s + c).min(self.rec.len());
+            let end_s = s.saturating_add(c).min(self.rec.len());
             if s < self.rec.len() {
                 self.rec.drain(s..end_s);
             }
@@ -1515,7 +1527,10 @@ impl MobiData {
         };
         let is_encrypted = self.is_encrypted() && self.has_drmkey();
         let max_rec_size = usize::from(self.get_textrecord_maxsize());
-        let mut out = Vec::with_capacity(rh.text_length as usize);
+        let init_cap = (rh.text_length as usize)
+            .min(text_rec_count.saturating_mul(max_rec_size))
+            .min(16 * 1024 * 1024);
+        let mut out = Vec::with_capacity(init_cap);
 
         for i in 0..text_rec_count {
             let Some(rec) = self.rec.get(text_rec_index + i) else {
@@ -1689,4 +1704,48 @@ impl MobiData {
 #[allow(dead_code)]
 pub fn write_zeros_buf(buf: &mut MobiBuffer, count: usize) -> Result<()> {
     buf.add_zeros(count)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_get_locale_number_non_ascii_no_panic() {
+        assert_eq!(get_locale_number("漢"), 0);
+        assert_eq!(get_locale_number("é"), 0);
+        assert_eq!(get_locale_number("a漢"), 0);
+        assert_eq!(get_locale_number("en-us"), 0x0409);
+    }
+
+    #[test]
+    fn test_set_fullname_multibyte_boundary_no_panic() {
+        let mut m = MobiData::new();
+        m.mh = Some(MobiHeader::default());
+        // 1023 ASCII bytes + 3-byte UTF-8 char straddling MOBI_TITLE_SIZEMAX (1024)
+        let mut title = "a".repeat(MOBI_TITLE_SIZEMAX - 1);
+        title.push('漢');
+        m.set_fullname(&title).unwrap();
+        let stored = m.mh.as_ref().unwrap().full_name.as_deref().unwrap();
+        assert_eq!(stored.len(), MOBI_TITLE_SIZEMAX - 1);
+    }
+
+    #[test]
+    fn test_get_rawml_huge_text_length_no_oom() {
+        let mut m = MobiData::new();
+        m.rh = Some(Record0Header {
+            compression_type: MOBI_COMPRESSION_NONE,
+            text_length: u32::MAX,
+            text_record_count: 1,
+            text_record_size: 4096,
+            encryption_type: 0,
+            unknown1: 0,
+        });
+        m.rec.push(PdbRecord::default());
+        m.rec.push(PdbRecord {
+            data: b"hello".to_vec(),
+            ..PdbRecord::default()
+        });
+        assert_eq!(m.get_rawml().unwrap(), b"hello");
+    }
 }

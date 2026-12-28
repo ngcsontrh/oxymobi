@@ -452,7 +452,9 @@ fn write_ncx_level(
 
         let mut id = String::from("toc");
         let mut curr_id = i as u32;
-        while curr_id != MOBI_NOTSET && (curr_id as usize) < ncx.len() {
+        let mut hops = 0usize;
+        while curr_id != MOBI_NOTSET && (curr_id as usize) < ncx.len() && hops < ncx.len() {
+            hops += 1;
             let parent_id = ncx[curr_id as usize].parent;
             if parent_id == curr_id {
                 break;
@@ -831,4 +833,38 @@ pub fn build_opf(rawml: &mut MobiRawml, m: &MobiData) -> Result<()> {
     writer.end_document();
     add_resource_part(rawml, FileType::Opf, writer.into_bytes());
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_write_ncx_level_parent_cycle_terminates() {
+        let entries = vec![
+            NcxEntry {
+                text: "A".to_string(),
+                target: "part00000.html".to_string(),
+                level: 0,
+                parent: 1,
+                first_child: MOBI_NOTSET,
+                last_child: MOBI_NOTSET,
+            },
+            NcxEntry {
+                text: "B".to_string(),
+                target: "part00001.html".to_string(),
+                level: 0,
+                parent: 0,
+                first_child: MOBI_NOTSET,
+                last_child: MOBI_NOTSET,
+            },
+        ];
+        let mut writer = XmlWriter::new();
+        writer.start_document();
+        writer.start_element("navMap");
+        let mut seq = 1u32;
+        write_ncx_level(&mut writer, &entries, 0, 0, 1, &mut seq);
+        writer.end_document();
+        assert_eq!(seq, 3);
+    }
 }

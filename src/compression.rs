@@ -2,7 +2,9 @@
 
 use crate::buffer::{BufferRef, MobiBuffer};
 use crate::error::{MobiError, Result};
-use crate::types::{CDIC_HEADER_LEN, HUFF_CODELEN_MAX, HUFF_HEADER_LEN, HUFF_RECORD_MINSIZE};
+use crate::types::{
+    CDIC_HEADER_LEN, CDIC_RECORD_MAXCNT, HUFF_CODELEN_MAX, HUFF_HEADER_LEN, HUFF_RECORD_MINSIZE,
+};
 
 pub const MOBI_HUFFMAN_MAXDEPTH: usize = 20;
 pub const HUFF_CODETABLE_SIZE: usize = 33;
@@ -57,14 +59,14 @@ impl HuffCdic {
         }
         let data1_offset = buf.get32()? as usize;
         let data2_offset = buf.get32()? as usize;
-        if data1_offset + 256 * 4 > data.len() {
+        if data1_offset.saturating_add(256 * 4) > data.len() {
             return Err(MobiError::corrupt("HUFF table1 out of bounds"));
         }
         buf.set_pos(data1_offset)?;
         for slot in &mut self.table1 {
             *slot = buf.get32()?;
         }
-        if data2_offset + 64 * 4 > data.len() {
+        if data2_offset.saturating_add(64 * 4) > data.len() {
             return Err(MobiError::corrupt("HUFF table2 out of bounds"));
         }
         buf.set_pos(data2_offset)?;
@@ -96,8 +98,11 @@ impl HuffCdic {
         }
         let index_count = buf.get32()? as usize;
         let code_length = buf.get32()? as usize;
-        if code_length > HUFF_CODELEN_MAX {
-            return Err(MobiError::corrupt("CDIC code length too large"));
+        if code_length == 0 || code_length > HUFF_CODELEN_MAX {
+            return Err(MobiError::corrupt("CDIC code length out of range"));
+        }
+        if index_count == 0 || index_count > (1usize << HUFF_CODELEN_MAX) * CDIC_RECORD_MAXCNT {
+            return Err(MobiError::corrupt("CDIC index count out of range"));
         }
         if self.code_length != 0 && self.code_length != code_length {
             return Err(MobiError::corrupt("CDIC code length mismatch"));
@@ -105,7 +110,7 @@ impl HuffCdic {
         if self.index_count == 0 {
             self.index_count = index_count;
             self.code_length = code_length;
-            self.symbol_offsets = Vec::with_capacity(index_count);
+            self.symbol_offsets = Vec::with_capacity(index_count.min(4096));
         }
         let mut read_count = index_count.saturating_sub(self.index_read);
         let max_per_cdic = 1usize << code_length;
@@ -113,7 +118,7 @@ impl HuffCdic {
             read_count = max_per_cdic;
         }
         let sym_start = buf.offset;
-        if sym_start + read_count * 2 > data.len() {
+        if sym_start.saturating_add(read_count.saturating_mul(2)) > data.len() {
             return Err(MobiError::corrupt("CDIC symbol offsets out of bounds"));
         }
         for _ in 0..read_count {
@@ -128,7 +133,7 @@ impl HuffCdic {
 /// Decompress PalmDOC LZ77 compressed data into `out` (returns bytes written).
 pub fn decompress_lz77(input: &[u8], max_out: usize) -> Result<Vec<u8>> {
     let mut buf_in = BufferRef::new(input);
-    let mut out = Vec::with_capacity(max_out.min(input.len() * 4));
+    let mut out = Vec::with_capacity(max_out.min(input.len().saturating_mul(4)));
     while !buf_in.is_eof() {
         let byte = buf_in.get8()?;
         if byte >= 0xc0 {
@@ -300,5 +305,16 @@ mod tests {
         ];
         let out = decompress_lz77(&input, 64).unwrap();
         assert_eq!(out, b"abc dabcXY\0");
+    }
+
+    #[test]
+    fn test_parse_cdic_rejects_huge_index_count() {
+        let mut data = Vec::new();
+        data.extend_from_slice(b"CDIC");
+        data.extend_from_slice(&(CDIC_HEADER_LEN as u32).to_be_bytes());
+        data.extend_from_slice(&u32::MAX.to_be_bytes()); // huge index_count
+        data.extend_from_slice(&4u32.to_be_bytes()); // code_length
+        let mut hc = HuffCdic::new();
+        assert!(hc.parse_cdic(&data, 0).is_err());
     }
 }

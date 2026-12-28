@@ -165,7 +165,7 @@ impl HuffmanTable {
     }
 }
 
-fn fixed_tables() -> (HuffmanTable, HuffmanTable) {
+fn fixed_tables() -> Result<(HuffmanTable, HuffmanTable)> {
     let mut l_lens = [0u8; 288];
     for l in &mut l_lens[0..144] {
         *l = 8;
@@ -180,10 +180,10 @@ fn fixed_tables() -> (HuffmanTable, HuffmanTable) {
         *l = 8;
     }
     let d_lens = [5u8; 32];
-    (
-        HuffmanTable::from_lengths(&l_lens).expect("valid fixed literal table"),
-        HuffmanTable::from_lengths(&d_lens).expect("valid fixed distance table"),
-    )
+    Ok((
+        HuffmanTable::from_lengths(&l_lens)?,
+        HuffmanTable::from_lengths(&d_lens)?,
+    ))
 }
 
 fn adler32(data: &[u8]) -> u32 {
@@ -270,7 +270,7 @@ pub fn inflate_raw(input: &[u8], max_out: usize) -> Result<Vec<u8>> {
                 br.read_bytes(&mut out[start..start + len])?;
             }
             1 => {
-                let (lt, dt) = fixed_tables();
+                let (lt, dt) = fixed_tables()?;
                 decode_codes(&mut br, &lt, &dt, &mut out, max_out)?;
             }
             2 => {
@@ -371,7 +371,7 @@ pub fn zlib_decompress(input: &[u8], expected_max_size: usize) -> Result<Vec<u8>
                 br.read_bytes(&mut out[start..start + len])?;
             }
             1 => {
-                let (lt, dt) = fixed_tables();
+                let (lt, dt) = fixed_tables()?;
                 decode_codes(&mut br, &lt, &dt, &mut out, expected_max_size)?;
             }
             2 => {

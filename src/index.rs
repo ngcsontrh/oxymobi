@@ -466,9 +466,7 @@ fn parse_indx_record(
         buf.set_pos(idxt_offset)?;
         let offsets = parse_idxt(&mut buf, entries_count)?;
         if entries_count > 0 {
-            if indx.entries.is_empty() && indx.total_entries_count > 0 {
-                indx.entries.reserve(indx.total_entries_count);
-            }
+            indx.entries.reserve(entries_count);
             for i in 0..entries_count {
                 if indx.entries.len() >= indx.total_entries_count {
                     return Err(MobiError::corrupt("INDX entry number beyond total"));
@@ -647,7 +645,10 @@ pub fn trie_insert_infl(trie: &mut MobiTrie, indx: &MobiIndx, i: usize) -> Resul
     if indx.cncx_records.is_empty() {
         return Err(MobiError::corrupt("Missing CNCX record for infl v1"));
     }
-    let entry = &indx.entries[i];
+    let entry = indx
+        .entries
+        .get(i)
+        .ok_or_else(|| MobiError::corrupt("INDX entry index out of bounds"))?;
     for t in &entry.tags {
         if t.tagid == INDX_TAGARR_INFL_PARTS_V1 {
             let mut k = 0;
@@ -661,4 +662,17 @@ pub fn trie_insert_infl(trie: &mut MobiTrie, indx: &MobiIndx, i: usize) -> Resul
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_trie_insert_infl_oob_returns_err() {
+        let mut trie = MobiTrie::new();
+        let mut indx = MobiIndx::default();
+        indx.cncx_records.push(vec![0u8; 4]);
+        assert!(trie_insert_infl(&mut trie, &indx, 0).is_err());
+    }
 }

@@ -553,12 +553,18 @@ fn posfid_to_link(
     if value.len() < "kindle:pos:fid:0000:off:0000000000".len() {
         return Ok(None);
     }
-    let rest = &value[PREFIX.len()..];
+    let Some(rest) = value.strip_prefix(PREFIX) else {
+        return Ok(None);
+    };
     if rest.as_bytes().get(4) != Some(&b':') {
         return Ok(None);
     }
-    let str_fid = &rest[..4];
-    let str_off = &rest[9..19];
+    let Some(str_fid) = rest.get(..4) else {
+        return Ok(None);
+    };
+    let Some(str_off) = rest.get(9..19) else {
+        return Ok(None);
+    };
     let mut pos_off = 0u32;
     let mut pos_fid = 0u32;
     base32_decode(&mut pos_off, str_off)?;
@@ -581,11 +587,11 @@ fn flow_to_link(rawml: &MobiRawml, value: &str) -> Option<String> {
     if value.len() < "kindle:flow:0000?mime=".len() {
         return None;
     }
-    let rest = &value[PREFIX.len()..];
+    let rest = value.strip_prefix(PREFIX)?;
     if rest.as_bytes().get(4) != Some(&b'?') {
         return None;
     }
-    let str_fid = &rest[..4];
+    let str_fid = rest.get(..4)?;
     let flow = rawml.get_flow_by_fid(str_fid)?;
     let meta = get_filemeta_by_type(flow.file_type);
     Some(format!("\"flow{:05}.{}\"", flow.uid, meta.extension))
@@ -593,10 +599,8 @@ fn flow_to_link(rawml: &MobiRawml, value: &str) -> Option<String> {
 
 fn embed_to_link(rawml: &MobiRawml, value: &str) -> Option<String> {
     let v = value.trim_start_matches(|c: char| c == '"' || c == '\'' || c.is_ascii_whitespace());
-    if v.len() < "kindle:embed:0000".len() {
-        return None;
-    }
-    let str_fid = &v["kindle:embed:".len().."kindle:embed:".len() + 4];
+    let rest = v.strip_prefix("kindle:embed:")?;
+    let str_fid = rest.get(..4)?;
     let mut part_id = 0u32;
     if base32_decode(&mut part_id, str_fid).is_err() || part_id == 0 {
         return None;
@@ -710,8 +714,10 @@ fn get_ncx_filepos_array(rawml: &MobiRawml) -> Vec<u32> {
                     break;
                 };
                 pos += rel;
-                if val.len() > 15 {
-                    let parsed = parse_leading_u64(&val[15..]);
+                if let Some(tail) = val.get(15..)
+                    && !tail.is_empty()
+                {
+                    let parsed = parse_leading_u64(tail);
                     out.push(parsed as u32);
                 } else {
                     out.push(0);
@@ -1251,4 +1257,44 @@ pub fn parse_rawml_opt(
     }
 
     Ok(rawml)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_kf8_link_parsers_multibyte_utf8_no_panic() {
+        let m = MobiData::new();
+        let rawml = MobiRawml::new(&m);
+        let mut pref = AttrType::Id;
+
+        // Multi-byte UTF-8 straddling byte indices 9 and 19
+        let bad_posfid = "kindle:pos:fid:0000:off:\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}";
+        assert!(posfid_to_link(&rawml, bad_posfid, &mut pref).is_ok());
+        let bad_posfid2 = "kindle:pos:fid:0000:漢漢漢漢漢漢";
+        assert!(posfid_to_link(&rawml, bad_posfid2, &mut pref).is_ok());
+
+        // Multi-byte UTF-8 straddling byte index 4 after kindle:embed:
+        let bad_embed = "kindle:embed:\u{FFFD}\u{FFFD}";
+        assert!(embed_to_link(&rawml, bad_embed).is_none());
+
+        // Multi-byte UTF-8 in flow link
+        let bad_flow = "kindle:flow:漢?mime=text/css";
+        assert!(flow_to_link(&rawml, bad_flow).is_none());
+    }
+
+    #[test]
+    fn test_get_ncx_filepos_array_multibyte_no_panic() {
+        let m = MobiData::new();
+        let mut rawml = MobiRawml::new(&m);
+        // 14 ASCII bytes + 3-byte UTF-8 char straddling byte index 15
+        let ncx = b"<content src=\"aaaaaaaaaaaaaa\xe6\xbc\xa2123\"/>".to_vec();
+        rawml.resources.push(MobiPart {
+            uid: 0,
+            file_type: FileType::Ncx,
+            data: ncx,
+        });
+        assert_eq!(get_ncx_filepos_array(&rawml), vec![0]);
+    }
 }
