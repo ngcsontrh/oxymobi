@@ -1,0 +1,24 @@
+[package]
+name = "oxymobi"
+version = "0.1.0"
+edition = "2024"
+license = "LGPL-3.0-or-later"
+description = "Pure-Rust port of libmobi for handling Mobipocket/Kindle (MOBI) ebook documents"
+
+[lib]
+name = "mobi"
+crate-type = ["rlib", "staticlib", "cdylib"]
+
+[[bin]]
+name = "mobitool"
+path = "tools/mobitool.rs"
+
+[[bin]]
+name = "mobidrm"
+path = "tools/mobidrm.rs"
+
+[[bin]]
+name = "mobimeta"
+path = "tools/mobimeta.rs"
+
+[dependencies]
