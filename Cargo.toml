@@ -8,7 +8,7 @@ readme = "README.md"
 repository = "https://github.com/ngcsontrh/oxymobi"
 keywords = ["mobi", "ebook", "kindle", "azw3", "libmobi"]
 categories = ["encoding", "parser-implementations", "command-line-utilities"]
-exclude = [".agents/", ".github/", "AGENTS.md", "CLAUDE.md"]
+exclude = [".agents/", ".github/", "AGENTS.md", "CLAUDE.md", "bindings/", "docs/"]
 
 [lib]
 name = "mobi"
