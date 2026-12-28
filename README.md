@@ -10,7 +10,7 @@ Mirrors `bfabiszewski/libmobi`:
 - `src/mobi.rs` — all `#[unsafe(no_mangle)] extern "C" fn mobi_*` exports matching `src/mobi.h`
 - `src/memory.rs` — `#[repr(C)]` struct definitions, libc allocation/sync, `mobi_init` / `mobi_free` / `mobi_init_rawml` / `mobi_free_rawml`
 - `src/{buffer,compression,debug,encryption,index,meta,miniz,opf,parse_rawml,randombytes,read,sha1,structure,util,write,xmlwriter}.rs` — core library modules (plus `src/{error,types,lib}.rs`)
-- `tools/{common,mobitool,mobidrm,mobimeta}.rs` — CLI utilities
+- `tools/{common,mobitool,mobidrm,mobimeta,mobix}.rs` — CLI utilities
 - `bindings/dotnet/` — NativeAOT-compatible .NET (`net8.0`, `net10.0`) bindings (`OxyMobi`, `OxyMobi.Native`, `OxyMobi.Tests`)
 - `docs/API.md` — full API reference & usage examples for Rust, C, .NET, and CLI tools
 - `docs/PUBLISHING.md` — step-by-step release checklist for **crates.io** and **NuGet**
@@ -33,7 +33,7 @@ Outputs in `target/release/`:
 - `libmobi.so` — drop-in shared C library exporting all 126 `mobi_*` symbols from `src/mobi.h`
 - `libmobi.a` — static C library
 - `libmobi.rlib` — Rust library crate (`use mobi::...`)
-- `mobitool`, `mobidrm`, `mobimeta` — pure-Rust CLI tools
+- `mobitool`, `mobidrm`, `mobimeta`, `mobix` — pure-Rust CLI tools
 
 ## Using from C (drop-in `libmobi` ABI/API)
 
@@ -99,9 +99,22 @@ File.WriteAllBytes("book-updated.mobi", doc.Write());
 
 ## CLI Tools
 
+Install all CLI tools (`mobitool`, `mobidrm`, `mobimeta`, `mobix`) or a single binary with `cargo install`:
+
+```sh
+# Install from GitHub
+cargo install --git https://github.com/ngcsontrh/oxymobi
+cargo install --git https://github.com/ngcsontrh/oxymobi --bin mobix
+
+# Or install from a local clone
+cargo install --path .
+cargo install --path . --bin mobix
+```
+
 - **`mobitool`** — inspect headers/metadata, dump rawml (`-d`), reconstruct source markup (`-s`), package EPUB (`-e`, stored ZIP), dump cover (`-c`), dump raw records (`-r`), extract embedded source/log (`-x`), parse KF7 part of hybrid files (`-7`), split hybrid files (`-t`), decrypt with `-p <pid>` / `-P <serial>`.
 - **`mobidrm`** — decrypt (`-d`) or encrypt (`-e`) documents with PID (`-p`), device serial (`-s`), and optional validity dates (`-f yyyy-mm-dd`, `-t yyyy-mm-dd`). Handles hybrid KF7/KF8 dual encryption (`.mobi` + `.azw3`), default watermark/tamperkeys, and refuses rented documents.
 - **`mobimeta`** — inspect or edit named metadata keys (`-a ?` lists valid keys) and numeric EXTH tags with `-a`, `-s`, and `-d`.
+- **`mobix`** — custom extensible CLI kept separate from the `libmobi` parity tools. Supports `mobix txt [-o dir] [-p pid] [-P serial] [-7] <file>` to export markup chapters as plain `.txt` files (`chapter_0001.txt`, ...).
 
 ## Testing
 
